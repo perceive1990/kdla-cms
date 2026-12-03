@@ -34,6 +34,43 @@ router.post('/appearance', async (req, res) => {
   return res.redirect('/account/appearance');
 });
 
+// ---------- Notifications ----------
+const push = require('../services/push');
+
+router.get('/notifications', async (req, res) => {
+  const u = await req.db.get('users', req.user.id);
+  const k = await push.vapid(req.db);
+  res.render('account/notifications', {
+    title: 'Notifications', prefs: push.PREFS, pref: push.prefOf(u), devices: u.push || [], vapidKey: k.publicKey,
+  });
+});
+
+router.post('/notifications', async (req, res) => {
+  await push.setPref(req, String(req.body.newCases || ''));
+  req.flash('success', 'Notification choice saved.');
+  res.redirect('/account/notifications');
+});
+
+router.post('/push/subscribe', async (req, res) => {
+  const ok = await push.subscribe(req, req.body || {});
+  if (!ok) return res.status(400).json({ error: 'This device could not be registered for notifications.' });
+  return res.json({ ok: true });
+});
+
+router.post('/push/unsubscribe', async (req, res) => {
+  await push.unsubscribe(req, String((req.body && req.body.endpoint) || ''));
+  if (req.accepts(['html', 'json']) === 'json' || req.is('json')) return res.json({ ok: true });
+  req.flash('success', 'Notifications switched off for that device.');
+  return res.redirect('/account/notifications');
+});
+
+router.post('/push/test', async (req, res) => {
+  const u = await req.db.get('users', req.user.id);
+  const n = await push.sendTo(req.db, u, { title: 'Notifications are working', body: 'You will be told about new cases here.', url: '/account/notifications', tag: 'test' });
+  req.flash(n ? 'success' : 'warning', n ? `Test sent to ${n} device${n === 1 ? '' : 's'}.` : 'No device is registered for notifications yet.');
+  res.redirect('/account/notifications');
+});
+
 // ---------- Phone and computer app ----------
 router.get('/app', async (req, res) => {
   // A code to scan with a phone, so staff working at a computer can open the site on their phone to install it.

@@ -563,3 +563,80 @@
   auto = !input.value.trim() || input.value === title();
   fill();
 }());
+
+// ---------- Notifications page: register this device for alerts about new cases ----------
+(function () {
+  var root = document.querySelector('[data-push]');
+  if (!root) return;
+  var state = root.querySelector('[data-push-state]');
+  var onBtn = root.querySelector('[data-push-on]');
+  var offBtn = root.querySelector('[data-push-off]');
+  var csrf = root.getAttribute('data-csrf');
+  function show(sel) { var el = root.querySelector(sel); if (el) el.hidden = false; }
+  function say(t) { state.textContent = t; }
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    say('Notifications are not available here.');
+    show(ios && !standalone ? '[data-push-ios]' : '[data-push-unsupported]');
+    return;
+  }
+  function keyBytes(b64) {
+    var pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function device() {
+    var os = /Android/.test(ua) ? 'Android phone' : ios ? 'iPhone or iPad' : /Windows/.test(ua) ? 'Windows computer' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux computer' : 'Device';
+    var br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    return os + (br ? ', ' + br : '') + (standalone ? ' (app)' : '');
+  }
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error('refused'); return r.json(); });
+  }
+  function markThis(sub) {
+    root.querySelectorAll('[data-endpoint]').forEach(function (li) {
+      var tag = li.querySelector('[data-this-device]');
+      if (tag) tag.hidden = !sub || li.getAttribute('data-endpoint') !== sub.endpoint;
+    });
+  }
+  function refresh() {
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      onBtn.hidden = true; offBtn.hidden = true;
+      if (Notification.permission === 'denied') { say('Notifications are blocked on this device.'); show('[data-push-blocked]'); return; }
+      if (sub) {
+        say('Notifications are on for this device.');
+        offBtn.hidden = false;
+        // Keep the server's copy in step (it may have been removed, or the browser renewed it).
+        post('/account/push/subscribe', { subscription: sub.toJSON(), device: device() }).catch(function () { return null; });
+      } else {
+        say(ios && !standalone ? 'Open the installed app to turn on notifications on this iPhone or iPad.' : 'Notifications are off for this device.');
+        if (ios && !standalone) show('[data-push-ios]'); else onBtn.hidden = false;
+      }
+      markThis(sub);
+    });
+  }
+  onBtn.addEventListener('click', function () {
+    onBtn.disabled = true;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { onBtn.disabled = false; refresh(); return null; }
+      return navigator.serviceWorker.ready
+        .then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(root.getAttribute('data-key')) }); })
+        .then(function (sub) { return post('/account/push/subscribe', { subscription: sub.toJSON(), device: device() }); })
+        .then(function () { window.location.reload(); });
+    }).catch(function () { onBtn.disabled = false; say('Notifications could not be turned on. Reload the page and try again.'); });
+  });
+  offBtn.addEventListener('click', function () {
+    offBtn.disabled = true;
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return null;
+      var endpoint = sub.endpoint;
+      return sub.unsubscribe().then(function () { return post('/account/push/unsubscribe', { endpoint: endpoint }); });
+    }).then(function () { window.location.reload(); }).catch(function () { offBtn.disabled = false; });
+  });
+  refresh();
+}());

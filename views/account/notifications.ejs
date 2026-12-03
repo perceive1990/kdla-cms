@@ -1,0 +1,46 @@
+<%- include('../partials/header') %>
+<div class="page-head"><div><h1>Notifications</h1><p class="sub">Get an alert on your phone or computer when a new case is opened, even when the app is closed.</p></div></div>
+
+<div style="max-width: 820px;" data-push data-key="<%= vapidKey %>" data-csrf="<%= csrfToken %>">
+  <div class="panel"><div class="panel-body">
+    <h2 class="panel-title">This device</h2>
+    <p class="mb-2" data-push-state role="status" aria-live="polite">Checking this device…</p>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" type="button" data-push-on hidden><i class="bi bi-bell" aria-hidden="true"></i> Turn on notifications on this device</button>
+      <button class="btn btn-outline-secondary" type="button" data-push-off hidden><i class="bi bi-bell-slash" aria-hidden="true"></i> Turn off on this device</button>
+    </div>
+    <div class="alert alert-warning small mt-3 mb-0" data-push-ios hidden>On iPhone and iPad, notifications work only in the installed app: in Safari tap <strong>Share</strong>, <strong>Add to Home Screen</strong>, open <%= config.appShortName %> from the home screen and turn them on there. <a href="/account/app">How to install</a>.</div>
+    <div class="alert alert-warning small mt-3 mb-0" data-push-blocked hidden>Notifications are blocked for this site in the browser. Allow them in the browser's site settings (the padlock or settings icon beside the address), then reload this page.</div>
+    <div class="alert alert-secondary small mt-3 mb-0" data-push-unsupported hidden>This browser cannot receive notifications. Use Chrome, Edge or Firefox on a computer or Android phone, or the installed app on an iPhone.</div>
+  </div></div>
+
+  <form class="panel" method="post" action="/account/notifications">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-body">
+      <h2 class="panel-title">Which new cases</h2>
+      <% for (const [v, label] of prefs) { %>
+        <div class="form-check"><input class="form-check-input" type="radio" name="newCases" id="pref-<%= v %>" value="<%= v %>"<%= pref === v ? ' checked' : '' %>><label class="form-check-label" for="pref-<%= v %>"><%= label %><%= v === 'office' ? (user.office ? ' (' + user.office + ')' : ' (no office set on your account)') : '' %></label></div>
+      <% } %>
+      <p class="small text-body-secondary mt-2">A case assigned to you always alerts you, unless you choose None. You are only told about cases you may open, and never about the ones you open yourself. Alerts show the case number, office and type of case, never names, because they can appear on a locked screen.</p>
+      <button class="btn btn-primary btn-sm" type="submit">Save</button>
+    </div>
+  </form>
+
+  <div class="panel"><div class="panel-body">
+    <h2 class="panel-title">Devices receiving notifications (<%= devices.length %>)</h2>
+    <% if (!devices.length) { %><p class="text-body-secondary mb-0">None yet. Turn them on above, on each phone or computer you use.</p><% } else { %>
+      <ul class="list-unstyled mb-2">
+        <% for (const d of devices) { %>
+          <li class="d-flex align-items-center gap-2 py-1 border-top" data-endpoint="<%= d.endpoint %>">
+            <i class="bi bi-<%= /iphone|ipad|android|phone/i.test(d.device) ? 'phone' : 'laptop' %>" aria-hidden="true"></i>
+            <span><%= d.device %></span><span class="small text-body-secondary">since <%= h.fmtDate(d.createdAt) %></span>
+            <span class="tag tag-done ms-1" data-this-device hidden>This device</span>
+            <form class="ms-auto" method="post" action="/account/push/unsubscribe"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="endpoint" value="<%= d.endpoint %>"><button class="btn btn-sm btn-link text-danger p-0" type="submit">Remove</button></form>
+          </li>
+        <% } %>
+      </ul>
+      <form method="post" action="/account/push/test"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-send" aria-hidden="true"></i> Send a test notification</button></form>
+    <% } %>
+  </div></div>
+</div>
+<%- include('../partials/footer') %>

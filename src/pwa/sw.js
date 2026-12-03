@@ -79,3 +79,25 @@ self.addEventListener('message', (event) => {
   if (type === 'drafts-on') event.waitUntil(keepDraftsPage().catch(() => null));
   if (type === 'drafts-off') event.waitUntil(caches.delete(SHELL));
 });
+
+// ---------- Notifications: a new case (see src/services/push.js) ----------
+self.addEventListener('push', (event) => {
+  let m;
+  try { m = event.data ? event.data.json() : {}; } catch { m = { title: 'KDLA', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(m.title || 'KDLA', {
+    body: m.body || '', tag: m.tag || undefined, data: { url: m.url || '/' },
+    icon: '/static/images/app-192.png', badge: '/static/images/app-192.png',
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) { await win.focus(); return win.navigate(target.href).catch(() => null); }
+    return self.clients.openWindow(target.href);
+  })());
+});

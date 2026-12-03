@@ -122,7 +122,7 @@ async function deleteProject(req, p) {
 }
 
 // ---------- Staff accounts ----------
-const SECRET_FIELDS = ['passwordHash', 'totpSecret', 'recoveryCodes', 'totpLastStep', 'failedLogins', 'sessionEpoch'];
+const SECRET_FIELDS = ['passwordHash', 'totpSecret', 'recoveryCodes', 'totpLastStep', 'failedLogins', 'sessionEpoch', 'push'];
 
 /** A staff account without passwords or two-step secrets. */
 function publicUser(u, { full = false } = {}) {
