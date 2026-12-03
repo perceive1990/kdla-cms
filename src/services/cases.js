@@ -143,6 +143,8 @@ async function createCase(req, v, attachments = []) {
   };
   const saved = await req.db.create('cases', doc);
   audit(req, 'create', 'cases', doc.id, `Opened case ${doc.caseNumber}${doc.restricted ? ' (confidential)' : ''}`);
+  // Alerts to the phones and computers of staff who switched on notifications; never delays or fails the save.
+  require('./push').notifyNewCase(req.db, saved, req.user).catch((e) => console.warn('New case alerts failed:', e.message));
   return saved;
 }
 

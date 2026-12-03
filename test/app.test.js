@@ -2448,3 +2448,78 @@ test('the case title is made from the client and the other party', async () => {
   }, [], '/cases/new');
   assert.strictEqual((await db().get('cases', idFrom(r.location))).heading, 'Sampa family land dispute');
 });
+
+test('push notifications tell staff about new cases, without names', async () => {
+  const webpush = require('web-push');
+  const real = webpush.sendNotification;
+  const sent = [];
+  webpush.sendNotification = async (sub, payload) => {
+    if (sub.endpoint.includes('gone')) { const e = new Error('Gone'); e.statusCode = 410; throw e; }
+    sent.push({ endpoint: sub.endpoint, message: JSON.parse(payload) });
+    return { statusCode: 201 };
+  };
+  try {
+    const a = ctx.admin;
+    await createUser(db(), { username: 'pushfis', password: 'pushfis-password-1', fullName: 'Push Fisenge', office: 'Fisenge Office' });
+    await createUser(db(), { username: 'pushkak', password: 'pushkak-password-1', fullName: 'Push Kakolo', office: 'Kakolo Office' });
+    const fis = new Client(); await fis.login('pushfis', 'pushfis-password-1');
+    const kak = new Client(); await kak.login('pushkak', 'pushkak-password-1');
+    let r = await fis.req('/account/notifications');
+    assert.strictEqual(r.status, 200);
+    assert.match(r.text, /data-key="[A-Za-z0-9_-]{40,}"/);
+    const csrf = /data-csrf="([^"]+)"/.exec(r.text)[1];
+    const sub = (c, token, endpoint) => c.req('/account/push/subscribe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+      body: JSON.stringify({ subscription: { endpoint, keys: { p256dh: 'BPk', auth: 'au' } }, device: 'Windows computer, Edge' }),
+    });
+    r = await sub(fis, csrf, 'https://push.example/fis-1');
+    assert.strictEqual(r.status, 200, r.text);
+    r = await sub(fis, csrf, 'https://push.example/gone-1');
+    r = await sub(fis, csrf, 'http://not-https');
+    assert.strictEqual(r.status, 400);
+    const kcsrf = /data-csrf="([^"]+)"/.exec((await kak.req('/account/notifications')).text)[1];
+    await sub(kak, kcsrf, 'https://push.example/kak-1');
+    r = await fis.req('/account/notifications');
+    assert.match(r.text, /Devices receiving notifications \(2\)/);
+    assert.match(r.text, /Windows computer, Edge/);
+
+    const [mary] = await db().find('people', { where: { firstName: 'Mary', lastName: 'Sampa' } });
+    const openCase = async (fields) => {
+      const res = await a.postMultipart('/cases', {
+        heading: '', openedOn: '2026-03-04', caseTypes: ['Land and Property'], services: ['Legal Advice'], status: 'Open Active Case',
+        officerId: await userId('officer1'), clientIds: [mary.id], defendantIds: [], ...fields,
+      }, [], '/cases/new');
+      assert.strictEqual(res.status, 302, res.text.slice(0, 300));
+      await new Promise((ok) => { setTimeout(ok, 50); });
+      return db().get('cases', idFrom(res.location));
+    };
+    // Fisenge staff hear about Fisenge cases; Kakolo staff do not
+    let c = await openCase({ office: 'Fisenge Office' });
+    const toFis = sent.filter((s) => s.endpoint === 'https://push.example/fis-1');
+    assert.strictEqual(toFis.length, 1);
+    assert.strictEqual(toFis[0].message.title, `New case ${c.caseNumber}`);
+    assert.strictEqual(toFis[0].message.body, 'Fisenge Office · Land and Property');
+    assert.strictEqual(toFis[0].message.url, `/cases/${c.id}`);
+    assert.ok(!JSON.stringify(sent).includes('Sampa'), 'no names in alerts');
+    assert.ok(!sent.some((s) => s.endpoint.includes('kak')), 'other offices are not told');
+    const fisUser = (await db().find('users', { where: { username: 'pushfis' } }))[0];
+    assert.deepStrictEqual(fisUser.push.map((d) => d.endpoint), ['https://push.example/fis-1'], 'a device the push service no longer knows is dropped');
+    // "All new cases" and "None"
+    sent.length = 0;
+    await kak.post('/account/notifications', { newCases: 'all' }, '/account/notifications');
+    await fis.post('/account/notifications', { newCases: 'off' }, '/account/notifications');
+    c = await openCase({ office: 'Fisenge Office' });
+    assert.deepStrictEqual(sent.map((s) => s.endpoint), ['https://push.example/kak-1']);
+    // Confidential cases reach only people who may open them
+    sent.length = 0;
+    c = await openCase({ office: 'Kakolo Office', restricted: 'on' });
+    assert.strictEqual(sent.length, 0, 'not told about a confidential case they cannot open');
+    // Devices are not exposed through the API's user details
+    assert.ok(!('push' in require('../src/services/directory').publicUser(fisUser, { full: true })));
+    // Removing a device
+    await fis.post('/account/push/unsubscribe', { endpoint: 'https://push.example/fis-1' }, '/account/notifications');
+    assert.strictEqual((await db().find('users', { where: { username: 'pushfis' } }))[0].push.length, 0);
+  } finally {
+    webpush.sendNotification = real;
+  }
+});
