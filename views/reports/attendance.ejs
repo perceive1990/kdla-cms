@@ -49,6 +49,7 @@
       <% } %>
       <form method="post" action="/reports/<%= r.id %>/attendance<%= check ? '/decide' : '' %>">
         <%- f.hidden(csrfToken) %>
+        <% if (check || open) { %><div class="mb-2"><button class="btn btn-sm btn-outline-secondary" type="button" data-tick-all="<%= check ? 'verified' : 'attended' %>" hidden>Tick all</button></div><% } %>
         <div class="table-wrap"><table class="table table-sm att-table">
           <thead><tr><th class="text-center"><%= check || status === 'Approved' ? 'Verified' : 'Attended' %></th><th>Name</th><th>Village or area</th><th>Age and sex</th><th>Disability</th><th>Phone</th></tr></thead>
           <tbody>

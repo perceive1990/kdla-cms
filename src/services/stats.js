@@ -33,7 +33,7 @@ async function compute(db, { from, to, office, projectId }) {
     db.find('cases', { where: { ...inOffice, status: { $in: choices.caseStatuses.filter((s) => s.startsWith('Open')) } }, fields: ['id', 'officerId', 'openedOn'] }),
     db.find('people', { where: { kind: 'client', createdAt: { $gte: from, $lte: toTs }, ...(projectId ? { projectId } : {}) }, fields: ['id', 'ageCategory', 'disability', 'referralSource'] }),
     db.find('referrals', { where: { createdAt: { $gte: from, $lte: toTs } }, fields: ['id', 'organizationId', 'followUps', 'caseId'] }),
-    db.find('reports', { where: { date: { $gte: from, $lte: to }, ...(projectId ? { projectId } : {}) }, fields: ['id', 'activityType', 'attendeeIds', 'otherParticipants', 'district', 'attendanceStatus'] }),
+    db.find('reports', { where: { date: { $gte: from, $lte: to }, ...(projectId ? { projectId } : {}) }, fields: ['id', 'activityType', 'attendeeIds', 'otherParticipants', 'district', 'attendanceStatus', 'draft'] }).then((rs) => rs.filter((r) => !r.draft)),
     db.find('caseNotes', { where: { date: { $gte: from, $lte: to } }, fields: ['id', 'type', 'minutes', 'authorId'] }),
     db.find('users', { fields: ['id', 'fullName', 'username'] }),
   ]);

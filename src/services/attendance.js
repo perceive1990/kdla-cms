@@ -229,6 +229,7 @@ async function addRegisterFiles(req, r, files) {
 async function submit(req, r) {
   await mustCorrect(req, r);
   const problems = [];
+  if (r.draft) problems.push('The report is still a draft. Finish it and press Save report first.');
   if (!registerFiles(r).length) problems.push('Upload at least one scan or photo of the signed register.');
   if (!(r.attendeeIds || []).length && !(r.otherParticipants > 0)) problems.push('Record who attended, or the number of other participants, first.');
   if (problems.length) throw new HttpError(422, 'validation', problems.join(' '), { fields: { submit: problems.join(' ') } });

@@ -376,11 +376,12 @@ async function updateActivity(req, plan, itemId, v, { ifMatch, version } = {}) {
  * An activity can be marked Completed only once an activity report has been written for it, so every
  * completed activity has its evidence. Activities that were already Completed keep that status.
  */
-const NEEDS_REPORT = 'Write the activity report first. An activity can only be marked Completed once at least one activity report is linked to it.';
+const NEEDS_REPORT = 'Write the activity report first. An activity can only be marked Completed once at least one finished (not draft) activity report is linked to it.';
 async function mustHaveReport(db, plan, itemId, oldStatus, newStatus) {
   if (newStatus !== 'Completed' || oldStatus === 'Completed') return;
-  const n = itemId ? await db.count('reports', { where: { workplanId: plan.id, workplanItemId: itemId } }) : 0;
-  if (!n) throw invalid({ status: NEEDS_REPORT });
+  const linked = itemId ? await db.find('reports', { where: { workplanId: plan.id, workplanItemId: itemId }, fields: ['id', 'draft'] }) : [];
+  // A draft report is not evidence yet.
+  if (!linked.some((r) => !r.draft)) throw invalid({ status: NEEDS_REPORT });
 }
 
 /** Progress update: anyone may change the status of an activity while the plan is not closed. */
@@ -415,7 +416,7 @@ async function deleteActivity(req, plan, itemId, { ifMatch } = {}) {
 }
 
 // ---------- Planned against achieved ----------
-const REPORT_FIELDS = ['id', 'heading', 'date', 'workplanId', 'workplanItemId', 'attendeeIds', 'otherParticipants', 'attendanceStatus'];
+const REPORT_FIELDS = ['id', 'heading', 'date', 'workplanId', 'workplanItemId', 'attendeeIds', 'otherParticipants', 'attendanceStatus', 'draft'];
 
 /**
  * Linked activity reports give what was delivered: each report counts as one event, and the people
@@ -425,14 +426,16 @@ const REPORT_FIELDS = ['id', 'heading', 'date', 'workplanId', 'workplanItemId', 
 async function progress(db, plan, t0 = today(), reports = null) {
   const linked = reports || await db.find('reports', { where: { workplanId: plan.id }, fields: REPORT_FIELDS, orderBy: ['date', 'ASC'] });
   const items = sortItems(plan.items || []).map((it) => {
-    const mine = linked.filter((r) => r.workplanItemId === it.id);
+    // Draft reports are listed, but count only once they are finished.
+    const all = linked.filter((r) => r.workplanItemId === it.id);
+    const mine = all.filter((r) => !r.draft);
     // People reached counts approved attendance only.
     const reached = mine.filter(attendanceCounts).reduce((n, r) => n + (r.attendeeIds || []).length + (r.otherParticipants || 0), 0);
     const delivered = mine.length;
     const eventsPct = it.targetEvents ? Math.min(100, Math.round((delivered / it.targetEvents) * 100)) : null;
     return {
       ...it,
-      reports: mine,
+      reports: all,
       delivered,
       reached,
       eventsPct,

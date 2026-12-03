@@ -176,13 +176,17 @@
     });
   });
 
-  // "Tick all" buttons: tick every enabled box of the given name in the same form; click again to untick.
+  // "Tick all" buttons: tick every enabled box of the given name in the same form (only those a filter box
+  // leaves shown); click again to untick.
   document.querySelectorAll('[data-tick-all]').forEach(function (btn) {
     var form = btn.closest('form');
     if (!form) return;
     var name = btn.getAttribute('data-tick-all');
     var boxes = function () {
-      return Array.prototype.filter.call(form.querySelectorAll('input[type="checkbox"]'), function (b) { return b.name === name && !b.disabled; });
+      return Array.prototype.filter.call(form.querySelectorAll('input[type="checkbox"]'), function (b) {
+        var row = b.closest('[data-filter-item]');
+        return b.name === name && !b.disabled && !(row && row.style.display === 'none');
+      });
     };
     var label = function () {
       var list = boxes();

@@ -15,7 +15,8 @@
     <% for (const s of choices.activities) { %><option<%= query.activityType === s ? ' selected' : '' %>><%= s %></option><% } %>
   </select>
   <select class="form-select" name="attendance" aria-label="Attendance" data-autosubmit>
-    <option value="">Any attendance</option>
+    <option value="">Any stage</option>
+    <option value="report-draft"<%= query.attendance === 'report-draft' ? ' selected' : '' %>>Draft reports</option>
     <% for (const [v, l] of [['Draft', 'Not submitted'], ['Submitted', 'Waiting for approval'], ['Returned', 'Returned for correction'], ['Approved', 'Approved']]) { %><option value="<%= v %>"<%= query.attendance === v ? ' selected' : '' %>><%= l %></option><% } %>
   </select>
   <select class="form-select" name="office" aria-label="Office" data-autosubmit>
@@ -39,7 +40,7 @@
     <% for (const r of reports) { %>
       <tr>
         <td class="nowrap"><%= h.fmtDate(r.date) %></td>
-        <td><a class="cell-strong" href="/reports/<%= r.id %>"><%= r.heading %></a><%= r.activityNumber ? '' : '' %></td>
+        <td><a class="cell-strong" href="/reports/<%= r.id %>"><%= r.heading %></a><% if (r.draft) { %> <span class="tag tag-warn">Draft</span><% } %><%= r.activityNumber ? '' : '' %></td>
         <td><%= r.activityType %></td>
         <td class="d-none d-md-table-cell"><%= r.office || '' %></td>
         <td class="d-none d-md-table-cell"><%= r.district %></td>
