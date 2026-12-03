@@ -25,6 +25,8 @@ function readWorkplanLink(body) {
 function readReport(body) {
   return {
     ...readWorkplanLink(body),
+    // Saved with "Save as draft": only the heading is required, and it counts nowhere until finished.
+    draft: body.saveAs === 'draft' || body.draft === true,
     activityType: str(body.activityType),
     heading: str(body.heading, 300),
     activityNumber: intOrNull(body.activityNumber),
@@ -74,17 +76,19 @@ function alreadyText(people, ids, elsewhere) {
 
 async function validateReport(db, v, selfId = '') {
   const e = {};
+  // A draft needs only a heading; what is filled in must still be valid. It is completed later.
+  const draft = Boolean(v.draft);
   if (!v.heading) e.heading = 'Enter a heading.';
-  if (!choices.activities.includes(v.activityType)) e.activityType = 'Select the type of activity.';
-  if (!isRealDate(v.date)) e.date = 'Enter the date of the activity.';
+  if (!(draft && !v.activityType) && !choices.activities.includes(v.activityType)) e.activityType = 'Select the type of activity.';
+  if (!(draft && !v.date) && !isRealDate(v.date)) e.date = 'Enter the date of the activity.';
   if (v.district && !choices.districts.includes(v.district)) e.district = 'Select a valid district.';
   if (!choices.offices.includes(v.office)) e.office = 'Select the office this report belongs to.';
   if (Number.isNaN(v.activityNumber)) e.activityNumber = 'Activity number must be a whole number.';
   if (Number.isNaN(v.otherParticipants) || (v.otherParticipants !== null && v.otherParticipants < 0)) e.otherParticipants = 'Enter a whole number.';
-  if (!v.introduction) e.introduction = 'Enter an introduction.';
-  if (!v.objectives) e.objectives = 'Enter the objectives.';
-  if (!v.implementation) e.implementation = 'Describe how the activity was implemented.';
-  if (!v.compiledById || !(await db.get('users', v.compiledById))) e.compiledById = 'Select who compiled the report.';
+  if (!draft && !v.introduction) e.introduction = 'Enter an introduction.';
+  if (!draft && !v.objectives) e.objectives = 'Enter the objectives.';
+  if (!draft && !v.implementation) e.implementation = 'Describe how the activity was implemented.';
+  if (!(draft && !v.compiledById) && (!v.compiledById || !(await db.get('users', v.compiledById)))) e.compiledById = 'Select who compiled the report.';
   if (v.projectId && !(await db.get('projects', v.projectId))) e.projectId = 'Select a valid project.';
   if (v.workplanId || v.workplanItemId) {
     // Both ids are needed. To unlink a report, send both empty.
@@ -117,7 +121,8 @@ function reportQuery(params = {}) {
   if (params.projectId) where.projectId = String(params.projectId).slice(0, 60);
   if (choices.offices.includes(params.office)) where.office = params.office;
   // Reports written before attendance approval existed have no status and count as approved (attendance-status.js).
-  if (params.attendance === 'Approved') where.$or = [{ attendanceStatus: 'Approved' }, { attendanceStatus: null }];
+  if (params.attendance === 'report-draft') where.draft = true;
+  else if (params.attendance === 'Approved') where.$or = [{ attendanceStatus: 'Approved' }, { attendanceStatus: null }];
   else if (['Draft', 'Submitted', 'Returned'].includes(params.attendance)) where.attendanceStatus = params.attendance;
   if (params.workplanId) where.workplanId = String(params.workplanId).slice(0, 60);
   if (isRealDate(params.from)) where.date = { $gte: params.from };

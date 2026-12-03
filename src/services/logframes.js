@@ -475,8 +475,8 @@ async function contributions(db, fw) {
   for (let i = 0; i < planIds.length; i += 100) {
     reps.push(...await db.find('reports', {
       where: { workplanId: { $in: planIds.slice(i, i + 100) } },
-      fields: ['id', 'heading', 'date', 'office', 'workplanId', 'workplanItemId', 'compiledById', 'contribution', 'attendanceStatus'],
-    }));
+      fields: ['id', 'heading', 'date', 'office', 'workplanId', 'workplanItemId', 'compiledById', 'contribution', 'attendanceStatus', 'draft'],
+    }).then((rs) => rs.filter((r) => !r.draft)));
   }
   const withText = reps.filter((r) => r.contribution && String(r.contribution).replace(/<[^>]*>/g, '').trim());
   const plannedText = links.filter(({ item }) => item.contribution && item.status !== 'Cancelled');
@@ -576,8 +576,8 @@ async function progress(db, fw, project, t0 = today()) {
   for (let i = 0; i < planIds.length; i += 100) {
     reports.push(...await db.find('reports', {
       where: { workplanId: { $in: planIds.slice(i, i + 100) } },
-      fields: ['id', 'heading', 'date', 'workplanId', 'workplanItemId', 'attendeeIds', 'otherParticipants', 'attendanceStatus', 'indicatorValues'],
-    }));
+      fields: ['id', 'heading', 'date', 'workplanId', 'workplanItemId', 'attendeeIds', 'otherParticipants', 'attendanceStatus', 'indicatorValues', 'draft'],
+    }).then((rs) => rs.filter((r) => !r.draft)));
   }
   const reportsOf = (plan, item) => reports.filter((r) => r.workplanId === plan.id && r.workplanItemId === item.id);
   const people = await mapByIds(db, 'people', reports.flatMap((r) => r.attendeeIds || []));

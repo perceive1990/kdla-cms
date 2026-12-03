@@ -2523,3 +2523,41 @@ test('push notifications tell staff about new cases, without names', async () =>
     webpush.sendNotification = real;
   }
 });
+
+test('reports can be saved as drafts, which count nowhere until finished', async () => {
+  const a = ctx.admin;
+  let r = await a.req('/reports/new');
+  assert.match(r.text, /name="saveAs" value="draft" formnovalidate/);
+  assert.match(r.text, /data-tick-all="attendeeIds"/);
+  // Only the heading is needed for a draft
+  r = await a.post('/reports', { saveAs: 'draft', heading: 'Half written forum report', office: 'Kitwe Main Office', workplanItem: 'plan-ind:item-ind' }, '/reports/new');
+  assert.strictEqual(r.status, 302, r.text.slice(0, 400));
+  const id = r.location.split('/')[2];
+  let rep = await db().get('reports', id);
+  assert.strictEqual(rep.draft, true);
+  r = await a.req(`/reports/${id}`);
+  assert.match(r.text, /This report is a <strong>draft<\/strong>/);
+  r = await a.req('/reports?attendance=report-draft');
+  assert.match(r.text, /Half written forum report<\/a> <span class="tag tag-warn">Draft<\/span>/);
+  // A draft is not evidence: the planned activity cannot be completed on it, and attendance cannot be submitted
+  const wp = require('../src/services/workplans');
+  const plan = await db().get('workplans', 'plan-ind');
+  const prog = await wp.progress(db(), plan);
+  assert.ok(prog.items[0].reports.some((x) => x.id === id), 'drafts are listed on the plan');
+  assert.ok(!prog.items[0].reports.filter((x) => !x.draft).some((x) => x.id === id));
+  await a.post(`/reports/${id}/attendance/submit`, {}, `/reports/${id}/attendance`);
+  assert.notStrictEqual((await db().get('reports', id)).attendanceStatus, 'Submitted');
+  // Saving it as a finished report needs the full report
+  r = await a.post(`/reports/${id}`, { heading: 'Half written forum report', office: 'Kitwe Main Office', workplanItem: 'plan-ind:item-ind', _etag: rep._etag }, `/reports/${id}/edit`);
+  assert.strictEqual(r.status, 400);
+  assert.match(r.text, /Enter an introduction/);
+  rep = await db().get('reports', id);
+  r = await a.post(`/reports/${id}`, {
+    heading: 'Forum report', office: 'Kitwe Main Office', workplanItem: 'plan-ind:item-ind', activityType: 'Community Meeting', date: '2039-08-01',
+    introduction: 'I', objectives: 'O', implementation: 'Im', compiledById: await userId('admin'), _etag: rep._etag,
+  }, `/reports/${id}/edit`);
+  assert.strictEqual(r.status, 302, r.text.slice(0, 400));
+  assert.strictEqual((await db().get('reports', id)).draft, false);
+  r = await a.req(`/reports/${id}/edit`);
+  assert.ok(!r.text.includes('name="saveAs" value="draft"'), 'a finished report is not turned back into a draft');
+});

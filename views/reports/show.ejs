@@ -1,9 +1,10 @@
 <%- include('../partials/header') %>
+<% if (r.draft) { %><div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 d-print-none"><i class="bi bi-pencil-square" aria-hidden="true"></i> <span>This report is a <strong>draft</strong>. It is not counted in the work plan, logframe or statistics, and its attendance cannot be submitted until it is finished.</span><% if (canWrite) { %> <a class="btn btn-sm btn-primary ms-auto" href="/reports/<%= r.id %>/edit">Finish the report</a><% } %></div><% } %>
 <div class="page-head">
   <div>
     <div class="crumbs d-print-none"><a href="/reports">Activity reports</a></div>
-    <h1><%= r.heading %></h1>
-    <p class="sub"><%= office ? office + ' · ' : '' %><%= r.activityType %> · <%= h.fmtDate(r.date) %><%= r.location ? ' · ' + r.location : '' %><%= r.district ? ' · ' + r.district : '' %><%= r.activityNumber ? ' · Activity ' + r.activityNumber : '' %></p>
+    <h1><%= r.heading %><% if (r.draft) { %> <span class="tag tag-warn align-middle">Draft</span><% } %></h1>
+    <p class="sub"><%= [office, r.activityType, r.date ? h.fmtDate(r.date) : '', r.location, r.district, r.activityNumber ? 'Activity ' + r.activityNumber : ''].filter(Boolean).join(' · ') %></p>
   </div>
   <div class="d-flex gap-2 d-print-none">
     <button class="btn btn-outline-secondary" type="button" data-print><i class="bi bi-printer"></i> Print</button>
