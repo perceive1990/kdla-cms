@@ -1,5 +1,5 @@
 <%- include('../partials/header') %>
-<div class="page-head"><div><h1>Notifications</h1><p class="sub">Get an alert on your phone or computer when a new case is opened, even when the app is closed.</p></div></div>
+<div class="page-head"><div><h1>Notifications</h1><p class="sub">Get an alert on your phone or computer when a new case is opened or something changes in the system, even when the app is closed.</p></div></div>
 
 <div style="max-width: 820px;" data-push data-key="<%= vapidKey %>" data-csrf="<%= csrfToken %>">
   <div class="panel"><div class="panel-body">
@@ -17,11 +17,21 @@
   <form class="panel" method="post" action="/account/notifications">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body">
-      <h2 class="panel-title">Which new cases</h2>
+      <h2 class="panel-title">New cases</h2>
       <% for (const [v, label] of prefs) { %>
         <div class="form-check"><input class="form-check-input" type="radio" name="newCases" id="pref-<%= v %>" value="<%= v %>"<%= pref === v ? ' checked' : '' %>><label class="form-check-label" for="pref-<%= v %>"><%= label %><%= v === 'office' ? (user.office ? ' (' + user.office + ')' : ' (no office set on your account)') : '' %></label></div>
       <% } %>
-      <p class="small text-body-secondary mt-2">A case assigned to you always alerts you, unless you choose None. You are only told about cases you may open, and never about the ones you open yourself. Alerts show the case number, office and type of case, never names, because they can appear on a locked screen.</p>
+      <h2 class="panel-title mt-4">Other activity</h2>
+      <input type="hidden" name="activity" value="1">
+      <p class="small text-body-secondary mb-2">Be told when someone else adds, changes or deletes one of these.</p>
+      <div class="mb-2"><button class="btn btn-sm btn-outline-secondary" type="button" data-tick-all="categories" hidden>Tick all</button></div>
+      <div class="row g-1 mb-2">
+      <% for (const c of categories) { %>
+        <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="categories" id="cat-<%= c.key %>" value="<%= c.key %>"<%= chosen[c.key] ? ' checked' : '' %>><label class="form-check-label" for="cat-<%= c.key %>"><%= c.label %></label></div></div>
+      <% } %>
+      </div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" name="officeOnly" id="officeOnly" value="1"<%= officeOnly ? ' checked' : '' %>><label class="form-check-label" for="officeOnly">Only activity of my office<%= user.office ? ' (' + user.office + ')' : '' %></label></div>
+      <p class="small text-body-secondary mt-2">A case assigned to you always alerts you, unless you choose None. You are only told about cases you may open, and never about the ones you open yourself. Alerts show who did it, the case number or the title of a report, plan or organisation, and the office, never the names of clients or parties, because they can appear on a locked screen. Several changes to one record within a minute give one alert.</p>
       <button class="btn btn-primary btn-sm" type="submit">Save</button>
     </div>
   </form>
