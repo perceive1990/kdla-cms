@@ -2561,3 +2561,70 @@ test('reports can be saved as drafts, which count nowhere until finished', async
   r = await a.req(`/reports/${id}/edit`);
   assert.ok(!r.text.includes('name="saveAs" value="draft"'), 'a finished report is not turned back into a draft');
 });
+
+test('activity alerts: chosen kinds of activity, without client names, once a minute per record', async () => {
+  const webpush = require('web-push');
+  const real = webpush.sendNotification;
+  const sent = [];
+  webpush.sendNotification = async (sub, payload) => { sent.push({ endpoint: sub.endpoint, message: JSON.parse(payload) }); return { statusCode: 201 }; };
+  const settle = () => new Promise((ok) => { setTimeout(ok, 120); });
+  const to = (who) => sent.filter((s) => s.endpoint === `https://push.example/${who}`).map((s) => s.message);
+  try {
+    await createUser(db(), { username: 'actadmin', password: 'actadmin-password-1', fullName: 'Act Admin', role: 'admin' });
+    await createUser(db(), { username: 'actoff', password: 'actoff-password-1', fullName: 'Act Officer', office: 'Kakolo Office' });
+    const ad = new Client(); await ad.login('actadmin', 'actadmin-password-1');
+    const of = new Client(); await of.login('actoff', 'actoff-password-1');
+    for (const [c, who] of [[ad, 'actadmin'], [of, 'actoff']]) {
+      const page = await c.req('/account/notifications');
+      const csrf = /data-csrf="([^"]+)"/.exec(page.text)[1];
+      await c.req('/account/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ subscription: { endpoint: `https://push.example/${who}`, keys: { p256dh: 'BPk', auth: 'au' } } }) });
+    }
+    let r = await of.req('/account/notifications');
+    assert.match(r.text, /Activity reports, attendance and payments/);
+    assert.ok(!r.text.includes('Staff accounts (administrators)'), 'officers cannot choose staff account alerts');
+    assert.match(r.text, /id="officeOnly" value="1" checked/, 'officers start with their own office only');
+    r = await ad.req('/account/notifications');
+    assert.match(r.text, /id="cat-reports" value="reports" checked/, 'administrators start with everything');
+    await of.post('/account/notifications', { newCases: 'office', activity: '1', categories: ['reports', 'cases', 'people'], officeOnly: '1' }, '/account/notifications');
+
+    // A report of Kitwe Main Office changes: the administrator hears, the Kakolo officer (own office only) does not
+    const [rep] = await db().find('reports', { where: { office: 'Kitwe Main Office', draft: false }, limit: 1 });
+    const full = await db().get('reports', rep.id);
+    const { audit } = require('../src/audit');
+    const req = { db: db(), user: await db().get('users', await userId('admin')), ip: '127.0.0.1', originalUrl: '/reports' };
+    sent.length = 0;
+    audit(req, 'update', 'reports', full.id, 'Edited report');
+    audit(req, 'update', 'reports', full.id, 'Edited report again');
+    await settle();
+    assert.strictEqual(to('actadmin').length, 1, 'one alert for a burst of changes to one record');
+    assert.strictEqual(to('actadmin')[0].title, `Activity report ${full.heading} updated`);
+    assert.match(to('actadmin')[0].body, /^By \S+ · Kitwe Main Office$/);
+    assert.strictEqual(to('actadmin')[0].url, `/reports/${full.id}`);
+    assert.strictEqual(to('actoff').length, 0, 'other offices are skipped when "my office only" is ticked');
+    // A beneficiary is registered: no name in the alert
+    sent.length = 0;
+    const person = await db().create('people', { id: 'act-person', kind: 'client', firstName: 'Secretive', lastName: 'Client', office: 'Kakolo Office', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+    audit(req, 'create', 'people', person.id, 'Registered client Secretive Client');
+    await settle();
+    assert.strictEqual(to('actoff').length, 1);
+    assert.strictEqual(to('actoff')[0].title, 'Beneficiary record added');
+    assert.ok(!JSON.stringify(sent).includes('Secretive'), 'no client names in alerts');
+    // A confidential case reaches only those who may open it; categories they did not choose are skipped
+    sent.length = 0;
+    const secret = await db().create('cases', { id: 'act-case', caseNumber: 'KDLA/2039/0999', heading: 'x', status: 'Open Active Case', restricted: true, office: 'Kakolo Office', officerId: await userId('officer1'), openedOn: '2026-01-01' });
+    audit(req, 'update', 'cases', secret.id, 'Changed case KDLA/2039/0999');
+    audit(req, 'create', 'tasks', 'no-such-task', 'Hearing: Secretive Client on 2026-01-01');
+    await settle();
+    assert.deepStrictEqual(to('actadmin').map((m) => m.title).sort(), ['Case KDLA/2039/0999 updated', 'Task added'].sort());
+    assert.strictEqual(to('actoff').length, 0, 'not told about a confidential case, nor tasks they did not choose');
+    // Nobody is told about their own actions
+    sent.length = 0;
+    const self = { ...req, user: await db().get('users', (await db().find('users', { where: { username: 'actadmin' } }))[0].id) };
+    audit(self, 'update', 'workplans', 'plan-ind', 'Changed the plan');
+    await settle();
+    assert.strictEqual(to('actadmin').length, 0);
+  } finally {
+    webpush.sendNotification = real;
+    for (const u of await db().find('users', {})) if ((u.push || []).length) await db().replace('users', { ...u, push: [] });
+  }
+});

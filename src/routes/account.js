@@ -42,11 +42,13 @@ router.get('/notifications', async (req, res) => {
   const k = await push.vapid(req.db);
   res.render('account/notifications', {
     title: 'Notifications', prefs: push.PREFS, pref: push.prefOf(u), devices: u.push || [], vapidKey: k.publicKey,
+    categories: push.CATEGORIES.filter((c) => !c.adminOnly || u.role === 'admin'), chosen: push.categoriesOf(u), officeOnly: push.officeOnlyOf(u),
   });
 });
 
 router.post('/notifications', async (req, res) => {
   await push.setPref(req, String(req.body.newCases || ''));
+  if (req.body.activity === '1') await push.setCategories(req, req.body);
   req.flash('success', 'Notification choice saved.');
   res.redirect('/account/notifications');
 });

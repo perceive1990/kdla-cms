@@ -30,6 +30,10 @@ function audit(req, action, entity, entityId, summary, extra = {}) {
   };
   if (String(req.originalUrl || '').startsWith('/api/')) entry.via = 'api';
   if (ttl) entry.ttl = ttl;
+  if (['create', 'update', 'delete'].includes(action) && user) {
+    // Alerts to staff who asked for this kind of activity (services/push.js); never delays or breaks the request.
+    setImmediate(() => require('./services/push').fanout(req.db, entry, user).catch((err) => console.warn('Activity alerts failed:', err.message)));
+  }
   return req.db.create('audit', entry).catch((err) => {
     console.error('Audit write failed:', err.message);
   });
