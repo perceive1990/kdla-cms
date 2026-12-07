@@ -236,6 +236,7 @@ router.post('/', async (req, res) => {
     });
   }
   const doc = await svc.createReport(req, v, await saveUploads(req.files, req.user));
+  if (req.body.saveAs === 'submit') return submitReport(req, res, doc, `Report saved.${imported} `);
   req.flash('success', `Report created.${imported || ' You can now add the attendance register.'}`);
   return res.redirect(`/reports/${doc.id}`);
 });
@@ -254,6 +255,25 @@ router.get('/:id/attendance', async (req, res) => {
     canWrite: svc.canWriteFor(req.user, office), registers: attendance.registerFiles(r), office, regCode: await attendance.registerCode(req.db, r),
   });
 });
+
+/**
+ * Submits a finished report for the administrator's approval (its attendance and signed registers go with it).
+ * When something is missing, such as the scans of the signed register, the report stays saved and the
+ * person is taken to the attendance page to add it.
+ */
+async function submitReport(req, res, r, saved = '') {
+  try {
+    await attendance.submit(req, r);
+    req.flash('success', `${saved}Report submitted for approval. An administrator will check it against the signed registers.`);
+    return res.redirect(`/reports/${r.id}`);
+  } catch (e) {
+    if (![403, 409, 412, 422].includes(e.status) && e.code !== 412) throw e;
+    req.flash('warning', `${saved}Not submitted yet: ${e.message}`);
+    return res.redirect(`/reports/${r.id}/attendance`);
+  }
+}
+
+router.post('/:id/submit', async (req, res) => submitReport(req, res, await svc.getReport(req.db, req.params.id)));
 
 async function attendanceAction(req, res, fn) {
   const r = await svc.getReport(req.db, req.params.id);
@@ -494,7 +514,8 @@ router.post('/:id', async (req, res) => {
       });
     }
   }
-  await svc.updateReport(req, r, v, { ifMatch: req.body._etag, attachments: await saveUploads(req.files, req.user) });
+  const saved = await svc.updateReport(req, r, v, { ifMatch: req.body._etag, attachments: await saveUploads(req.files, req.user) });
+  if (req.body.saveAs === 'submit') return submitReport(req, res, saved, `Report saved.${imported} `);
   req.flash('success', `Report updated.${imported}`);
   return res.redirect(`/reports/${r.id}`);
 });
