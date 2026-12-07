@@ -2628,3 +2628,37 @@ test('activity alerts: chosen kinds of activity, without client names, once a mi
     for (const u of await db().find('users', {})) if ((u.push || []).length) await db().replace('users', { ...u, push: [] });
   }
 });
+
+test('activity reports have a Submit button that sends them for approval', async () => {
+  const a = ctx.admin;
+  let r = await a.req('/reports/new');
+  assert.match(r.text, /name="saveAs" value="submit"[^>]*>.*Submit report/s);
+  // Submitting from the form saves the report; without signed register scans it is not yet submitted
+  r = await a.post('/reports', {
+    saveAs: 'submit', heading: 'Submit button meeting', office: 'Kitwe Main Office', activityType: 'Community Meeting', date: '2039-09-01',
+    introduction: 'I', objectives: 'O', implementation: 'Im', compiledById: await userId('admin'), otherParticipants: '12',
+  }, '/reports/new');
+  assert.strictEqual(r.status, 302);
+  const id = r.location.split('/')[2];
+  assert.strictEqual(r.location, `/reports/${id}/attendance`, 'taken to the attendance page to add what is missing');
+  let rep = await db().get('reports', id);
+  assert.strictEqual(rep.attendanceStatus, 'Draft');
+  r = await a.req(`/reports/${id}/attendance`);
+  assert.match(r.text, /Report saved\. +Not submitted yet: Upload at least one scan/);
+  // The report page offers Submit; with a scan uploaded it goes to the administrator
+  r = await a.req(`/reports/${id}`);
+  assert.match(r.text, new RegExp(`action="/reports/${id}/submit"`));
+  await db().replace('reports', { ...rep, attachments: [{ id: 'scan1', name: 'register.jpg', register: true, size: 10, type: 'image/jpeg' }] });
+  r = await a.post(`/reports/${id}/submit`, {}, `/reports/${id}`);
+  assert.strictEqual(r.location, `/reports/${id}`);
+  rep = await db().get('reports', id);
+  assert.strictEqual(rep.attendanceStatus, 'Submitted');
+  r = await a.req(`/reports/${id}`);
+  assert.match(r.text, /Report submitted for approval/);
+  assert.match(r.text, /Submitted, waiting for approval/);
+  assert.ok(!r.text.includes(`action="/reports/${id}/submit"`), 'no second submit');
+  // A draft offers "Finish and submit"
+  r = await a.post('/reports', { saveAs: 'draft', heading: 'Draft to submit later', office: 'Kitwe Main Office' }, '/reports/new');
+  r = await a.req(r.location);
+  assert.match(r.text, /Finish and submit/);
+});
