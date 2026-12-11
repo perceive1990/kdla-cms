@@ -275,6 +275,24 @@ async function submitReport(req, res, r, saved = '') {
 
 router.post('/:id/submit', async (req, res) => submitReport(req, res, await svc.getReport(req.db, req.params.id)));
 
+// The caption of a photo of the activity: added or changed at any time by staff of the report's office.
+router.post('/:id/photos/:fileId/caption', async (req, res) => {
+  const r = await svc.getReport(req.db, req.params.id);
+  svc.mustWriteFor(req.user, await svc.officeOf(req.db, r));
+  const att = (r.attachments || []).find((a) => a.id === req.params.fileId && !a.register);
+  if (!att) {
+    req.flash('danger', 'That photo is no longer on the report.');
+    return res.redirect(`/reports/${r.id}#photos`);
+  }
+  const caption = str(req.body.caption, 300);
+  await req.db.replace('reports', {
+    ...r, attachments: r.attachments.map((a) => (a.id === att.id ? { ...a, caption } : a)), updatedAt: new Date().toISOString(),
+  });
+  require('../audit').audit(req, 'update', 'reports', r.id, caption ? `Captioned photo ${att.name}` : `Removed the caption of photo ${att.name}`);
+  req.flash('success', caption ? 'Caption saved.' : 'Caption removed.');
+  return res.redirect(`/reports/${r.id}#photos`);
+});
+
 // A photo of the activity, with its caption, into one of the report's photo slots.
 router.post('/:id/photos', async (req, res) => {
   const r = await svc.getReport(req.db, req.params.id);
@@ -284,7 +302,7 @@ router.post('/:id/photos', async (req, res) => {
     req.flash('danger', 'Choose a picture (JPG, PNG, WebP or GIF).');
     return res.redirect(`/reports/${r.id}#photos`);
   }
-  const caption = str(req.body.caption, 150);
+  const caption = str(req.body.caption, 300);
   const saved = (await saveUploads(files.slice(0, 1), req.user)).map((a) => ({ ...a, ...(caption ? { caption } : {}) }));
   await require('../services/attachments').addAttachments(req, 'reports', r, saved);
   req.flash('success', 'Photo added.');

@@ -261,6 +261,12 @@
   }
 
   // Confirm before destructive actions
+  // A button that asks first (for example "Remove photo" beside "Save caption" in one form).
+  document.querySelectorAll('[data-confirm-click]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      if (!window.confirm(btn.getAttribute('data-confirm-click'))) e.preventDefault();
+    });
+  });
   document.querySelectorAll('form[data-confirm]').forEach(function (form) {
     form.addEventListener('submit', function (e) {
       if (!window.confirm(form.getAttribute('data-confirm'))) e.preventDefault();

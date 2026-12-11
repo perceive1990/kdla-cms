@@ -344,7 +344,7 @@ test('full workflow: client, conflict checks, case, diary, tasks, referral, repo
   assert.match(r.text, /<strong>bold<\/strong>/);
   assert.match(r.text, /class="ql-size-large"/);
   assert.ok(!r.text.includes('x()</script>'));
-  assert.match(r.text, /<span class="photo-no">Photo 1\.<\/span> meeting-photo/);
+  assert.match(r.text, /<span class="photo-no">Photo 1\.<\/span> <span class="text-body-secondary fst-italic">No caption yet<\/span>/);
   assert.match(r.text, /<img src="\/files\/reports\//);
   assert.match(r.text, /Ruth Chanda/);
   assert.match(r.text, /With a disability/);
@@ -2678,8 +2678,18 @@ test('every activity report has two photo slots, filled by uploaded photos', asy
   const rep = await db().get('reports', id);
   assert.strictEqual(rep.attachments[0].caption, 'Participants during the session');
   r = await a.req(`/reports/${id}`);
-  assert.match(r.text, /<span class="photo-no">Photo 1\.<\/span> Participants during the session/);
+  assert.match(r.text, /<span class="photo-no">Photo 1\.<\/span> <span class="">Participants during the session<\/span>/);
   assert.strictEqual((r.text.match(/class="photo-placeholder"/g) || []).length, 1, 'one placeholder left');
+  // Captions can be added or changed afterwards
+  const photoId = (await db().get('reports', id)).attachments[0].id;
+  assert.match(r.text, new RegExp(`action="/reports/${id}/photos/${photoId}/caption"`));
+  r = await a.post(`/reports/${id}/photos/${photoId}/caption`, { caption: 'Paralegals explaining customary land procedures' }, `/reports/${id}`);
+  assert.strictEqual(r.status, 302);
+  assert.strictEqual((await db().get('reports', id)).attachments[0].caption, 'Paralegals explaining customary land procedures');
+  r = await a.req(`/reports/${id}`);
+  assert.match(r.text, /Photo 1\.<\/span> <span class="">Paralegals explaining customary land procedures<\/span>/);
+  r = await a.post(`/reports/${id}/photos/no-such-photo/caption`, { caption: 'x' }, `/reports/${id}`);
+  assert.strictEqual(r.location, `/reports/${id}#photos`);
   // Anything that is not a picture is refused; signed register scans do not take a photo slot
   await a.postMultipart(`/reports/${id}/photos`, {}, [{ name: 'notes.pdf', type: 'application/pdf', content: Buffer.from('%PDF-1.4') }], `/reports/${id}`);
   await db().replace('reports', { ...(await db().get('reports', id)), attachments: [...(await db().get('reports', id)).attachments, { id: 'reg1', name: 'register.jpg', type: 'image/jpeg', register: true, size: 1 }] });
