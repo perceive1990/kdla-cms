@@ -1067,3 +1067,4 @@ body.read-only main a[href$="/import"], body.read-only main [data-write] { displ
   .photo-blank-caption { display: flex; gap: .4rem; align-items: baseline; }
   .photo-line { flex: 1; border-bottom: 1px solid #888; min-height: 1em; }
 }
+.photo-caption-form { margin-top: .5rem; }

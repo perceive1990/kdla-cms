@@ -42,9 +42,18 @@
         <figure class="photo-slot<%= p ? '' : ' is-empty' %>">
           <% if (p) { %>
             <a href="/files/reports/<%= r.id %>/<%= p.id %>" target="_blank" rel="noopener"><img src="/files/reports/<%= r.id %>/<%= p.id %>" alt="<%= p.caption || p.name %>" loading="lazy"></a>
-            <figcaption><span class="photo-no">Photo <%= i + 1 %>.</span> <%= p.caption || p.name.replace(/\.[a-z0-9]+$/i, '') %>
-              <% if (canWrite) { %><form method="post" action="/files/reports/<%= r.id %>/<%= p.id %>/delete" data-confirm="Remove photo <%= i + 1 %>?" class="d-inline d-print-none"><%- f.hidden(csrfToken) %><button class="btn btn-link btn-sm text-danger p-0 ms-1" type="submit">Remove</button></form><% } %>
-            </figcaption>
+            <figcaption><span class="photo-no">Photo <%= i + 1 %>.</span> <span class="<%= p.caption ? '' : 'text-body-secondary fst-italic' %>"><%= p.caption || 'No caption yet' %></span></figcaption>
+            <% if (canWrite) { %>
+            <form class="photo-caption-form d-print-none" method="post" action="/reports/<%= r.id %>/photos/<%= p.id %>/caption">
+              <%- f.hidden(csrfToken) %>
+              <label class="form-label small mb-1" for="caption-<%= p.id %>">Caption for photo <%= i + 1 %></label>
+              <textarea class="form-control form-control-sm" id="caption-<%= p.id %>" name="caption" rows="2" maxlength="300" placeholder="Describe what the photo shows, e.g. Paralegals explaining customary land procedures to participants in Mukutuma"><%= p.caption || '' %></textarea>
+              <div class="d-flex gap-2 mt-1">
+                <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Save caption</button>
+                <button class="btn btn-sm btn-link text-danger p-0 ms-auto" type="submit" formaction="/files/reports/<%= r.id %>/<%= p.id %>/delete" data-confirm-click="Remove photo <%= i + 1 %>?">Remove photo</button>
+              </div>
+            </form>
+            <% } %>
           <% } else { %>
             <div class="photo-placeholder"><i class="bi bi-image" aria-hidden="true"></i><span>Photo <%= i + 1 %></span></div>
             <% if (canWrite) { %>
@@ -53,7 +62,7 @@
               <label class="visually-hidden" for="photo-file-<%= i %>">Picture for photo <%= i + 1 %></label>
               <input class="form-control form-control-sm" type="file" id="photo-file-<%= i %>" name="attachments" accept="image/jpeg,image/png,image/webp,image/gif" required>
               <label class="visually-hidden" for="photo-caption-<%= i %>">Caption for photo <%= i + 1 %></label>
-              <input class="form-control form-control-sm" type="text" id="photo-caption-<%= i %>" name="caption" maxlength="150" placeholder="Caption, e.g. Participants during the training session">
+              <textarea class="form-control form-control-sm" id="photo-caption-<%= i %>" name="caption" rows="2" maxlength="300" placeholder="Caption: describe what the photo shows, e.g. Participants during the training session"></textarea>
               <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> Add photo <%= i + 1 %></button>
             </form>
             <% } %>
