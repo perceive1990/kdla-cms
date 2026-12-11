@@ -33,20 +33,36 @@
       </div></div>
       <% } %>
     <% } %>
-    <% const photos = (r.attachments || []).filter((a) => /^image\/(png|jpe?g|gif|webp)$/.test(a.type || '')); %>
-    <% if (photos.length) { %>
-    <div class="panel"><div class="panel-body">
-      <h2 class="panel-title">Photos (<%= photos.length %>)</h2>
-      <div class="gallery">
-        <% for (const p of photos) { %>
-        <a class="gallery-item" href="/files/reports/<%= r.id %>/<%= p.id %>" target="_blank" rel="noopener">
-          <img src="/files/reports/<%= r.id %>/<%= p.id %>" alt="<%= p.name %>" loading="lazy">
-          <span class="gallery-caption"><%= p.name.replace(/\.[a-z0-9]+$/i, '') %></span>
-        </a>
+    <% const photos = (r.attachments || []).filter((a) => !a.register && /^image\/(png|jpe?g|gif|webp)$/.test(a.type || '')); %>
+    <% const slots = Math.max(2, photos.length); %>
+    <div class="panel" id="photos"><div class="panel-body">
+      <h2 class="panel-title">Photos of the activity</h2>
+      <div class="photo-slots">
+        <% for (let i = 0; i < slots; i += 1) { const p = photos[i]; %>
+        <figure class="photo-slot<%= p ? '' : ' is-empty' %>">
+          <% if (p) { %>
+            <a href="/files/reports/<%= r.id %>/<%= p.id %>" target="_blank" rel="noopener"><img src="/files/reports/<%= r.id %>/<%= p.id %>" alt="<%= p.caption || p.name %>" loading="lazy"></a>
+            <figcaption><span class="photo-no">Photo <%= i + 1 %>.</span> <%= p.caption || p.name.replace(/\.[a-z0-9]+$/i, '') %>
+              <% if (canWrite) { %><form method="post" action="/files/reports/<%= r.id %>/<%= p.id %>/delete" data-confirm="Remove photo <%= i + 1 %>?" class="d-inline d-print-none"><%- f.hidden(csrfToken) %><button class="btn btn-link btn-sm text-danger p-0 ms-1" type="submit">Remove</button></form><% } %>
+            </figcaption>
+          <% } else { %>
+            <div class="photo-placeholder"><i class="bi bi-image" aria-hidden="true"></i><span>Photo <%= i + 1 %></span></div>
+            <% if (canWrite) { %>
+            <form class="photo-add d-print-none" method="post" action="/reports/<%= r.id %>/photos" enctype="multipart/form-data">
+              <%- f.hidden(csrfToken) %>
+              <label class="visually-hidden" for="photo-file-<%= i %>">Picture for photo <%= i + 1 %></label>
+              <input class="form-control form-control-sm" type="file" id="photo-file-<%= i %>" name="attachments" accept="image/jpeg,image/png,image/webp,image/gif" required>
+              <label class="visually-hidden" for="photo-caption-<%= i %>">Caption for photo <%= i + 1 %></label>
+              <input class="form-control form-control-sm" type="text" id="photo-caption-<%= i %>" name="caption" maxlength="150" placeholder="Caption, e.g. Participants during the training session">
+              <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> Add photo <%= i + 1 %></button>
+            </form>
+            <% } %>
+            <figcaption class="photo-blank-caption"><span class="photo-no">Photo <%= i + 1 %>.</span> <span class="photo-line"></span></figcaption>
+          <% } %>
+        </figure>
         <% } %>
       </div>
     </div></div>
-    <% } %>
     <% if (indicators.length) { const sent = ['Submitted', 'Approved'].includes(attStatus); const editInd = canWrite && (!sent || user.role === 'admin'); %>
     <div class="panel" id="indicators"><div class="panel-body">
       <div class="panel-head"><h2 class="panel-title">Indicator results</h2><span class="tag <%= sent ? 'tag-done' : 'tag-muted' %>"><%= sent ? 'In the logframe' : 'Counts once submitted' %></span></div>

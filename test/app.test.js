@@ -344,7 +344,7 @@ test('full workflow: client, conflict checks, case, diary, tasks, referral, repo
   assert.match(r.text, /<strong>bold<\/strong>/);
   assert.match(r.text, /class="ql-size-large"/);
   assert.ok(!r.text.includes('x()</script>'));
-  assert.match(r.text, /Photos \(1\)/);
+  assert.match(r.text, /<span class="photo-no">Photo 1\.<\/span> meeting-photo/);
   assert.match(r.text, /<img src="\/files\/reports\//);
   assert.match(r.text, /Ruth Chanda/);
   assert.match(r.text, /With a disability/);
@@ -2661,4 +2661,33 @@ test('activity reports have a Submit button that sends them for approval', async
   r = await a.post('/reports', { saveAs: 'draft', heading: 'Draft to submit later', office: 'Kitwe Main Office' }, '/reports/new');
   r = await a.req(r.location);
   assert.match(r.text, /Finish and submit/);
+});
+
+test('every activity report has two photo slots, filled by uploaded photos', async () => {
+  const a = ctx.admin;
+  let r = await a.post('/reports', { saveAs: 'draft', heading: 'Photo slots report', office: 'Kitwe Main Office' }, '/reports/new');
+  const id = r.location.split('/')[2];
+  r = await a.req(`/reports/${id}`);
+  assert.match(r.text, /Photos of the activity/);
+  assert.strictEqual((r.text.match(/class="photo-placeholder"/g) || []).length, 2, 'two empty placeholders');
+  assert.match(r.text, /Add photo 1/);
+  // A tiny PNG fills the first slot, with its caption
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  r = await a.postMultipart(`/reports/${id}/photos`, { caption: 'Participants during the session' }, [{ name: 'session.png', type: 'image/png', content: png }], `/reports/${id}`);
+  assert.strictEqual(r.status, 302);
+  const rep = await db().get('reports', id);
+  assert.strictEqual(rep.attachments[0].caption, 'Participants during the session');
+  r = await a.req(`/reports/${id}`);
+  assert.match(r.text, /<span class="photo-no">Photo 1\.<\/span> Participants during the session/);
+  assert.strictEqual((r.text.match(/class="photo-placeholder"/g) || []).length, 1, 'one placeholder left');
+  // Anything that is not a picture is refused; signed register scans do not take a photo slot
+  await a.postMultipart(`/reports/${id}/photos`, {}, [{ name: 'notes.pdf', type: 'application/pdf', content: Buffer.from('%PDF-1.4') }], `/reports/${id}`);
+  await db().replace('reports', { ...(await db().get('reports', id)), attachments: [...(await db().get('reports', id)).attachments, { id: 'reg1', name: 'register.jpg', type: 'image/jpeg', register: true, size: 1 }] });
+  r = await a.req(`/reports/${id}`);
+  assert.strictEqual((await db().get('reports', id)).attachments.length, 2);
+  assert.strictEqual((r.text.match(/class="photo-placeholder"/g) || []).length, 1);
+  // Read-only users see the slots but cannot add photos
+  const v = new Client(); await v.login('viewer1', 'viewer-password-1');
+  r = await v.req(`/reports/${id}`);
+  assert.ok(!r.text.includes('Add photo 2'));
 });
