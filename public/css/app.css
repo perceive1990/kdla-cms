@@ -1048,3 +1048,22 @@ body.read-only main a[href$="/import"], body.read-only main [data-write] { displ
 .install-qr svg { width: 168px; height: 168px; background: #fff; padding: 6px; border-radius: 8px; border: 1px solid var(--line); }
 .draft-item { border-top: 1px solid var(--line); padding: .6rem 0; }
 .draft-item:first-of-type { border-top: 0; }
+
+/* Two photo slots on every activity report; empty ones are placeholders, also on paper. */
+.photo-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.photo-slot { margin: 0; }
+.photo-slot img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); display: block; }
+.photo-slot figcaption { font-size: .85rem; margin-top: .35rem; color: var(--muted); }
+.photo-no { font-weight: 600; color: var(--ink, inherit); }
+.photo-placeholder { aspect-ratio: 4 / 3; border: 2px dashed var(--line); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; color: var(--muted); background: var(--surface-2); }
+.photo-placeholder .bi { font-size: 2rem; }
+.photo-add { display: grid; gap: .4rem; margin-top: .5rem; }
+.photo-blank-caption { display: none; }
+@media (max-width: 575px) { .photo-slots { grid-template-columns: 1fr; } }
+@media print {
+  .photo-slots { grid-template-columns: repeat(2, 1fr); gap: 8mm; }
+  .photo-slot { break-inside: avoid; }
+  .photo-placeholder { background: #fff; border: 1px dashed #888; color: #888; }
+  .photo-blank-caption { display: flex; gap: .4rem; align-items: baseline; }
+  .photo-line { flex: 1; border-bottom: 1px solid #888; min-height: 1em; }
+}

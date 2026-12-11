@@ -275,6 +275,22 @@ async function submitReport(req, res, r, saved = '') {
 
 router.post('/:id/submit', async (req, res) => submitReport(req, res, await svc.getReport(req.db, req.params.id)));
 
+// A photo of the activity, with its caption, into one of the report's photo slots.
+router.post('/:id/photos', async (req, res) => {
+  const r = await svc.getReport(req.db, req.params.id);
+  svc.mustWriteFor(req.user, await svc.officeOf(req.db, r));
+  const files = (req.files || []).filter((x) => /^image\/(png|jpe?g|gif|webp)$/.test(x.mimetype || ''));
+  if (!files.length) {
+    req.flash('danger', 'Choose a picture (JPG, PNG, WebP or GIF).');
+    return res.redirect(`/reports/${r.id}#photos`);
+  }
+  const caption = str(req.body.caption, 150);
+  const saved = (await saveUploads(files.slice(0, 1), req.user)).map((a) => ({ ...a, ...(caption ? { caption } : {}) }));
+  await require('../services/attachments').addAttachments(req, 'reports', r, saved);
+  req.flash('success', 'Photo added.');
+  return res.redirect(`/reports/${r.id}#photos`);
+});
+
 async function attendanceAction(req, res, fn) {
   const r = await svc.getReport(req.db, req.params.id);
   try {
