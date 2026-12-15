@@ -650,3 +650,22 @@
   });
   refresh();
 }());
+
+// ---------- Back one step ----------
+// Goes to the previous page of this app. When there is none (opened from a notification, a link or a new
+// window), it goes up instead: to the page named in the breadcrumb, else the dashboard.
+(function () {
+  var btn = document.querySelector('[data-back]');
+  if (!btn) return;
+  function cameFromHere() {
+    try { return document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1; } catch (e) { return false; }
+  }
+  function upwards() {
+    var crumbs = document.querySelectorAll('.crumbs a');
+    return crumbs.length ? crumbs[crumbs.length - 1].getAttribute('href') : '/';
+  }
+  btn.addEventListener('click', function () {
+    if (cameFromHere()) window.history.back();
+    else window.location.href = upwards();
+  });
+}());

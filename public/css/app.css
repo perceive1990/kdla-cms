@@ -1068,3 +1068,8 @@ body.read-only main a[href$="/import"], body.read-only main [data-write] { displ
   .photo-line { flex: 1; border-bottom: 1px solid #888; min-height: 1em; }
 }
 .photo-caption-form { margin-top: .5rem; }
+
+/* Back one step: the installed app has no browser back arrow. */
+.back-btn { display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: .3rem .7rem; font-size: .875rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.back-btn:hover, .back-btn:focus-visible { background: rgba(255,255,255,.24); }
+.back-btn .bi { font-size: 1rem; }
