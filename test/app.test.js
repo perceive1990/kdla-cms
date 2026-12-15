@@ -2709,5 +2709,6 @@ test('every page but the dashboard has a Back button', async () => {
   for (const page of ['/cases', '/reports', '/workplans', '/account/notifications']) {
     r = await a.req(page);
     assert.match(r.text, /<button class="back-btn" type="button" data-back/, page);
+    assert.match(r.text, /data-forward title="Forward" aria-label="Go forward one step" hidden/, page);
   }
 });
