@@ -651,10 +651,32 @@
   refresh();
 }());
 
-// ---------- Back one step ----------
-// Goes to the previous page of this app. When there is none (opened from a notification, a link or a new
-// window), it goes up instead: to the page named in the breadcrumb, else the dashboard.
+// ---------- Back and forward one step ----------
+// Back goes to the previous page of this app. When there is none (opened from a notification, a link or a
+// new window), it goes up instead: to the page named in the breadcrumb, else the dashboard. Forward shows
+// only when there is a page to go forward to: after Back, until the person goes somewhere new.
 (function () {
+  var KEY = 'kdla-can-forward';
+  var fwd = document.querySelector('[data-forward]');
+  function store(v) { try { if (v) sessionStorage.setItem(KEY, '1'); else sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
+  function stored() { try { return sessionStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function canForward() {
+    if (window.navigation && typeof window.navigation.canGoForward === 'boolean') return window.navigation.canGoForward;
+    return stored();
+  }
+  function refresh() { if (fwd) fwd.hidden = !canForward(); }
+  if (fwd) {
+    fwd.addEventListener('click', function () { store(false); window.history.forward(); });
+    // A link followed or a form sent starts a new path: there is nothing ahead any more.
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (a && !a.target && !e.defaultPrevented && a.origin === window.location.origin) store(false);
+    });
+    document.addEventListener('submit', function () { store(false); });
+    window.addEventListener('pageshow', refresh);
+    if (window.navigation && window.navigation.addEventListener) window.navigation.addEventListener('currententrychange', refresh);
+    refresh();
+  }
   var btn = document.querySelector('[data-back]');
   if (!btn) return;
   function cameFromHere() {
@@ -665,7 +687,6 @@
     return crumbs.length ? crumbs[crumbs.length - 1].getAttribute('href') : '/';
   }
   btn.addEventListener('click', function () {
-    if (cameFromHere()) window.history.back();
-    else window.location.href = upwards();
+    if (cameFromHere()) { store(true); window.history.back(); } else window.location.href = upwards();
   });
 }());
