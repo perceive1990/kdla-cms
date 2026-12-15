@@ -29,6 +29,7 @@
   <button class="btn btn-link text-white d-lg-none p-0 me-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidenav" aria-controls="sidenav" aria-label="Open menu">
     <i class="bi bi-list fs-3"></i>
   </button>
+  <% if (path !== '/') { %><button class="back-btn" type="button" data-back title="Back" aria-label="Go back one step"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-md-inline">Back</span></button><% } %>
   <a class="brand" href="/">
     <img src="/static/images/logo-mark.png?v=<%= assetVersion %>" alt="" width="32" height="28">
     <% const brandRest = config.appName.startsWith(config.orgName + ' ') ? config.appName.slice(config.orgName.length + 1) : ''; %>

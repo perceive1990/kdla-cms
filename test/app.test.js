@@ -2701,3 +2701,13 @@ test('every activity report has two photo slots, filled by uploaded photos', asy
   r = await v.req(`/reports/${id}`);
   assert.ok(!r.text.includes('Add photo 2'));
 });
+
+test('every page but the dashboard has a Back button', async () => {
+  const a = ctx.admin;
+  let r = await a.req('/');
+  assert.ok(!r.text.includes('data-back'));
+  for (const page of ['/cases', '/reports', '/workplans', '/account/notifications']) {
+    r = await a.req(page);
+    assert.match(r.text, /<button class="back-btn" type="button" data-back/, page);
+  }
+});
