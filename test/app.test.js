@@ -2712,3 +2712,14 @@ test('every page but the dashboard has a Back button', async () => {
     assert.match(r.text, /data-forward title="Forward" aria-label="Go forward one step" hidden/, page);
   }
 });
+
+test('every page credits the developer and the funder', async () => {
+  let r = await fetch(`${base}/login`);
+  const text = await r.text();
+  assert.match(text, /This tool was developed by <strong>ICHITEC<\/strong> with financial assistance from the <strong>Southern Africa Trust<\/strong> \(SAT\)\./);
+  assert.match(text, /src="\/static\/images\/sat-logo\.png\?v=/);
+  r = await ctx.admin.req('/');
+  assert.match(r.text, /developed by <strong>ICHITEC<\/strong>/);
+  r = await fetch(`${base}/static/images/sat-logo.png`);
+  assert.strictEqual(r.status, 200);
+});

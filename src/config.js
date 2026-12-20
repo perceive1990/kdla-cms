@@ -9,6 +9,12 @@ const config = {
   isProd,
   port: num(env.PORT, 3000),
   orgName: env.ORG_NAME || 'KDLA',
+  // Shown at the foot of every page and on the login page.
+  credit: {
+    developer: env.CREDIT_DEVELOPER || 'ICHITEC',
+    funder: env.CREDIT_FUNDER || 'Southern Africa Trust',
+    funderShort: env.CREDIT_FUNDER_SHORT || 'SAT',
+  },
   orgFullName: env.ORG_FULL_NAME || 'Kitwe District Land Alliance',
   appName: env.APP_NAME || 'KDLA Reports and Case Documentation',
   // The name under the icon on a phone's home screen: short, or phones cut it off.
