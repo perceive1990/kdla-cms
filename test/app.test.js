@@ -2716,10 +2716,10 @@ test('every page but the dashboard has a Back button', async () => {
 test('every page credits the developer and the funder', async () => {
   let r = await fetch(`${base}/login`);
   const text = await r.text();
-  assert.match(text, /This tool was developed by <strong>ICHITEC<\/strong> with financial assistance from the <strong>Southern Africa Trust<\/strong> \(SAT\)\./);
+  assert.match(text, /This tool was developed for KDLA by <strong>ICHITEC<\/strong> with financial assistance from the <strong>Southern Africa Trust<\/strong> \(SAT\)\./);
   assert.match(text, /src="\/static\/images\/sat-logo\.png\?v=/);
   r = await ctx.admin.req('/');
-  assert.match(r.text, /developed by <strong>ICHITEC<\/strong>/);
+  assert.match(r.text, /developed for KDLA by <strong>ICHITEC<\/strong>/);
   r = await fetch(`${base}/static/images/sat-logo.png`);
   assert.strictEqual(r.status, 200);
 });
