@@ -11,7 +11,8 @@ const config = {
   orgName: env.ORG_NAME || 'KDLA',
   // Shown at the foot of every page and on the login page.
   credit: {
-    developer: env.CREDIT_DEVELOPER || 'ICHITEC',
+    developer: env.CREDIT_DEVELOPER || 'Ichitec',
+    developerFull: env.CREDIT_DEVELOPER_FULL || 'Ichipalakasa Technologies',
     funder: env.CREDIT_FUNDER || 'Southern Africa Trust',
     funderShort: env.CREDIT_FUNDER_SHORT || 'SAT',
   },
